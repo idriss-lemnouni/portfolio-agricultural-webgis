@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agricultural parcels · Haute-Garonne</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf4ef;color:#1d3431;font:1rem/1.45 system-ui,sans-serif}
+header{background:#183a34;color:white;padding:1.4rem 1rem}header div,main{max-width:1280px;margin:auto}
+h1{font-size:clamp(1.5rem,5vw,2.6rem);margin:0}header p{margin:.45rem 0 0;color:#d2e5de}
+main{padding:1rem}.controls{display:flex;gap:.75rem;flex-wrap:wrap;align-items:end}label{display:grid;font-weight:650}
+select,input,button{color:inherit;font:inherit;border:1px solid #8aa99b;border-radius:.33rem;padding:.36rem;background:white}
+input{width:8rem}button{background:#166553;color:white;cursor:pointer}#map{height:58vh;min-height:360px;border:1px solid #acbfb6;border-radius:.4rem;background:#e1eae1}
+#summary{color:#31524a}#details{font-size:.92rem}a{color:#165e53}:focus-visible{outline:3px solid #a55033;outline-offset:2px}
+</style>
+</head>
+<body>
+<header><div><h1>Agricultural parcels in Haute-Garonne</h1><p>IGN RPG 2024 · properties and geodesic area of complete registered parcels</p></div></header>
+<main>
+<div class="controls">
+<label>Crop group<select id="group"><option value="">All groups</option></select></label>
+<label>Minimum area (ha)<input type="number" step=".1" min="0" value="0" id="minimum"></label>
+<button id="export" type="button">Export visible GeoJSON</button>
+</div>
+<p role="status" id="summary"></p>
+<div id="map" aria-label="Interactive map of agricultural parcels"></div>
+<p id="details">Full parcel areas are counted. Crop groups follow the IGN register.</p>
+</main>
+<script src="vendor/leaflet.js"></script>
+<script type="application/json" id="parcels">%%PARCELS%%</script>
+<script>
+const source=JSON.parse(document.querySelector("#parcels").textContent);
+const group=document.querySelector("#group"), minimum=document.querySelector("#minimum"), status=document.querySelector("#summary");
+const groups=[...new Set(source.features.map(shape=>shape.properties.group))].sort((a,b)=>Number(a)-Number(b));
+const colors=["#227f68","#3a6d9d","#ab6e4c","#907f27","#746099","#688d54","#96815a","#b07382"];
+for (const code of groups) {const select=document.createElement("option");select.value=code;select.textContent="RPG "+code;group.append(select)}
+const map=L.map("map",{preferCanvas:true});
+map.attributionControl.addAttribution("IGN RPG 2024 · Licence Ouverte 2.0");
+L.control.scale({metric:true,imperial:false}).addTo(map);
+const layer=L.geoJSON(null, {
+  style: shape => ({color:colors[groups.indexOf(shape.properties.group)%colors.length], weight:.8, fillOpacity:.54}),
+  onEachFeature: (shape, polygon) => {
+    const content=document.createElement("div"), value=shape.properties;
+    content.textContent="Parcel "+value.id+" · Crop "+value.crop+" · "+value.area_ha.toFixed(2)+" ha";
+    polygon.bindPopup(content);
+  }
+}).addTo(map);
+let visible=[];
+function refresh(zoom) {
+  if (!minimum.validity.valid) {status.textContent="Enter a non-negative area.";return}
+  visible=source.features.filter(feature=>(!group.value||feature.properties.group===group.value)&&feature.properties.area_ha>=Number(minimum.value||0));
+  layer.clearLayers();
+  layer.addData(visible);
+  const area=visible.reduce((total, feature)=>total+feature.properties.area_ha,0);
+  status.textContent=visible.length+" parcels · "+area.toLocaleString("en",{maximumFractionDigits:1})+" ha total";
+  if (zoom&&visible.length) map.fitBounds(layer.getBounds(),{padding:[15,15]});
+}
+group.addEventListener("change",()=>refresh(true));
+minimum.addEventListener("input",()=>refresh(false));
+document.querySelector("#export").addEventListener("click",()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify({type:"FeatureCollection",features:visible})],{type:"application/geo+json"}));
+  const name=document.createElement("a");name.href=url;name.download="rpg-selection.geojson";name.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+refresh(true);
+</script>
+</body>
+</html>

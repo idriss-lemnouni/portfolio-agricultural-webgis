@@ -1,0 +1,17 @@
+{
+  "parcels.geojson": {
+    "url": "https://data.geopf.fr/wfs/ows",
+    "sha256": "694d7b1535650d9d79f24f8740a35568d120983172530a35b13f7388b9c5782d",
+    "bytes": 2433336,
+    "query": {
+      "service": "WFS",
+      "version": "2.0.0",
+      "request": "GetFeature",
+      "typeNames": "RPG.2024:parcelles_graphiques",
+      "bbox": "1.08,43.68,1.20,43.78,urn:ogc:def:crs:OGC::CRS84",
+      "srsName": "urn:ogc:def:crs:OGC::CRS84",
+      "outputFormat": "application/json",
+      "count": 4000
+    }
+  }
+}
